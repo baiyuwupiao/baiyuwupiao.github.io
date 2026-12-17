@@ -237,6 +237,7 @@ a.g-mplay{display:block;text-align:center;text-decoration:none}
 @media (max-width:760px){#gGuide{left:10px;right:10px;width:auto;top:104px;bottom:auto;padding:11px 12px}#gGuide p{font-size:14px;line-height:1.6;margin:8px 0 10px}}
 @media (max-height:520px) and (orientation:landscape){#gGuide{top:10px;bottom:auto}}
 @media (prefers-reduced-motion:reduce){#gGuide.talk .wave u{animation:none}}
+@media (min-width:761px){#gGuide.r{left:auto;right:18px}}
 
 /* =====================================================================
    網站首頁（Homepage）：進入 3D 展廳前的入口頁。
@@ -1401,14 +1402,18 @@ const Gallery = (() => {
   })), mode: 3, tint: [1, 1, 1, 1], buf: gl.createBuffer(), n: 0 };
   if (typeof GUIDE !== 'undefined') {
    const im = new Image();
-   im.onload = () => texture(mkCanvas(512, 1024, x => {
+   im.onload = () => { if (GUIDE.cut && im.width > im.height * .7) {                  // 寬的去背照：用方形貼圖，依比例放大
+    const a = im.width / im.height, gw = a > 1 ? 1024 : 1024 * a, gh = a > 1 ? 1024 / a : 1024;
+    texture(mkCanvas(1024, 1024, x => { x.imageSmoothingQuality = 'high'; x.drawImage(im, (1024 - gw) / 2, 1024 - gh, gw, gh); }), false, dyn.guide.tex);
+    guide.w = guide.h = 320;
+   } else texture(mkCanvas(512, 1024, x => {
     const k = Math.min(500 / im.width, 1010 / im.height), w = im.width * k, h = im.height * k;
     if (GUIDE.cut) x.drawImage(im, (512 - w) / 2, 1020 - h, w, h);                  // 去背人像：直接站在地上
     else {                                                                          // 有背景的照片：做成人形立牌
      x.save(); rrect(x, (512 - w) / 2, 1004 - h, w, h, 40); x.clip(); x.drawImage(im, (512 - w) / 2, 1004 - h, w, h); x.restore();
      x.strokeStyle = '#45e3ff'; x.lineWidth = 8; rrect(x, (512 - w) / 2 + 4, 1008 - h, w - 8, h - 8, 36); x.stroke(); x.fillStyle = '#163a52'; x.fillRect(136, 1004, 240, 18);
     }
-   }), false, dyn.guide.tex);
+   }), false, dyn.guide.tex); };
    im.src = GUIDE.img;
   }
   dyn.cube = { tex: T.cube, mode: 3, tint: [1, 1, 1, 1], buf: gl.createBuffer(), n: 0 };
@@ -1437,7 +1442,7 @@ const Gallery = (() => {
  // ---------- 解說導覽人員：入口與每個展區各一個定點，跟著你換位置 ----------
  const guideSpots = [{ x: 250, z: -620 }, ...zones.map(zn => ({ x: -zn.side * 400, z: zn.gateZ - 560 }))];
  const GUIDE_NAMES = ['序章', ...ROOMS.map(r => r.name)];
- const guide = { x: 250, z: -620, i: 0 };
+ const guide = { x: 250, z: -620, i: 0, w: 186, h: 372 };
 
  // ---------- 相機與狀態 ----------
  const cam = { x: 0, z: Z_START, yaw: 0, pitch: 0 };
@@ -1546,9 +1551,9 @@ const Gallery = (() => {
    const i = cam.z - 1300 > zones[0].gateZ ? 0 : zoneAt(cam.z - 1300) + 1, sp = guideSpots[i];
    guide.i = i; guide.x = sp.x; guide.z = sp.z;
    const bob = Math.sin(t * 2) * 5;
-   quad(null, [sp.x, 186, sp.z], rr, Y, 186, 372, [0, 0, 1, 1], dynData.guide);
+   quad(null, [sp.x, guide.h / 2, sp.z], rr, Y, guide.w, guide.h, [0, 0, 1, 1], dynData.guide);
    quad(null, [sp.x, 1.5, sp.z], X, NZ, 170, 84, [0, 0, 1, 1], dynData.shadow);
-   quad(null, [sp.x, 408 + bob, sp.z], rr, Y, 200, 50, [0, 0, 1, 1], dynData.gtag);
+   quad(null, [sp.x, guide.h + 36 + bob, sp.z], rr, Y, 200, 50, [0, 0, 1, 1], dynData.gtag);
   }
   if (Math.abs(cam.z - (zones[2].gateZ + zones[3].gateZ) / 2) < 7000) {
    const len = v => Math.hypot(...v), nrm = v => { const l = len(v); return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -1633,7 +1638,7 @@ const Gallery = (() => {
    const tt = ((v.x - eye[0]) * n[0] + (v.z - eye[2]) * n[2]) / den;
    if (tt <= 0 || tt >= best.t) continue;
    const hx = eye[0] + d[0] * tt - v.x, hz = eye[2] + d[2] * tt - v.z, hy = eye[1] + d[1] * tt;
-   if (v === guide) { if (Math.hypot(hx, hz) < 95 && hy > 0 && hy < 435) best = { t: tt, kind: 'guide' }; }
+   if (v === guide) { if (Math.hypot(hx, hz) < Math.max(95, guide.w / 2) && hy > 0 && hy < guide.h + 63) best = { t: tt, kind: 'guide' }; }
    else if (Math.hypot(hx, hz) < 52 && hy > 0 && hy < 330) best = { t: tt, kind: 'visitor', vis: v };
   }
   if (best.t === Infinity) return null;
@@ -1809,6 +1814,7 @@ const Gallery = (() => {
   gp.querySelector('.who').textContent = '導覽員解說 · ' + GUIDE_NAMES[i];
   gp.querySelector('p').textContent = GUIDE.lines[i];
   gp.querySelector('[data-g="next"]').textContent = i < zones.length ? '帶我去下一區 →' : '帶我去看影片 →';
+  gp.classList.toggle('r', guideSpots[i].x < 0);            // 導覽員站左邊時，解說框放右邊
   gp.classList.add('on', 'talk');
   gAudio.src = GUIDE.audio[i]; gAudio.play().catch(() => gp.classList.remove('talk'));
   if (typeof Music !== 'undefined') Music.soft(true);
@@ -2123,8 +2129,9 @@ const Gallery = (() => {
    lookers++; view.classList.add('dragging'); view.style.cursor = ''; hideBubble(); bump();
    return;
   }
-  yawGoal = p.yaw0 - dx * (p.touch ? .28 : .22);
-  pitchGoal = clamp(p.pitch0 + dy * (p.touch ? .2 : .16), -30, 30);
+  // 像 Minecraft 手機版：往右滑就往右看、往上滑就往上看
+  yawGoal = p.yaw0 + dx * (p.touch ? .28 : .22);
+  pitchGoal = clamp(p.pitch0 - dy * (p.touch ? .2 : .16), -30, 30);
   slowTurn = false;
  });
  view.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { mouse = null; hoverStop = null; hoverFilm = false; } });
